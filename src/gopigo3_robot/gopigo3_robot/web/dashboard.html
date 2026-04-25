@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Robot Dashboard - GoPiGo3</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+:root { --bg: #f5f7fb; --surface: #ffffff; --surface2: #f0f3f9; --border: #d6dbe6; --text: #1f2937; --dim: #6b7280; --accent: #2563eb; --red: #ef4444; --blue: #3b82f6; --yellow: #facc15; --green: #22c55e; }
+body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', sans-serif; }
+.header { display: flex; justify-content: space-between; padding: 16px 24px; border-bottom: 1px solid var(--border); background: white; }
+.header h1 { font-size: 20px; font-weight: bold; color: var(--accent); }
+.header h1 span { color: var(--dim); }
+.conn { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; }
+.dot.on { background: var(--green); box-shadow: 0 0 6px var(--green); }
+.dot.off { background: var(--red); }
+.grid { display: grid; grid-template-columns: 320px 1fr; gap: 20px; padding: 20px; max-width: 1300px; margin: auto; }
+.card { background: var(--surface); border-radius: 12px; border: 1px solid var(--border); box-shadow: 0 4px 12px rgba(0,0,0,0.05); overflow: hidden; }
+.card-head { padding: 12px 16px; font-size: 12px; font-weight: 600; color: var(--dim); border-bottom: 1px solid var(--border); background: var(--surface2); }
+.cam-card { min-height: 500px; }
+.cam-box { width: 100%; height: 100%; background: #000; display: flex; justify-content: center; align-items: center; }
+.cam-box img { width: 100%; height: 100%; object-fit: contain; }
+.wait { color: var(--dim); }
+.state-box { padding: 16px; }
+.state-name { font-size: 26px; font-weight: bold; color: var(--accent); }
+.chips { display: flex; gap: 8px; margin-top: 10px; }
+.chip { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 20px; background: var(--surface2); border: 1px solid var(--border); font-size: 12px; }
+.cdot { width: 10px; height: 10px; border-radius: 50%; }
+.flow { padding: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+.fs { padding: 5px 9px; border-radius: 8px; font-size: 11px; background: var(--surface2); color: var(--dim); }
+.fs.on { background: var(--accent); color: white; }
+.compass-wrap { display: flex; justify-content: center; padding: 16px; }
+.compass { width: 140px; height: 140px; border-radius: 50%; border: 2px solid var(--border); position: relative; background: #fff; }
+.needle { position: absolute; top: 50%; left: 50%; width: 4px; height: 55px; background: linear-gradient(var(--accent), var(--red)); transform-origin: center bottom; }
+.hdg { text-align: center; margin-top: 8px; font-size: 18px; }
+.cubes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px; }
+.cc { display: flex; align-items: center; gap: 8px; padding: 10px; border-radius: 8px; background: var(--surface2); }
+.cb { width: 22px; height: 22px; border-radius: 6px; }
+.cv { font-size: 20px; font-weight: bold; }
+.cl { font-size: 11px; color: var(--dim); }
+.total { padding: 14px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; }
+.tv { font-size: 28px; color: var(--accent); }
+.controls { padding: 16px; display: flex; gap: 10px; flex-wrap: wrap; border-top: 1px solid var(--border); }
+button { background: var(--accent); border: none; color: white; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-weight: bold; }
+button.stop { background: var(--red); }
+button.autonomous { background: #8b5cf6; }
+button:hover { opacity: 0.9; }
+input { width: 70px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); }
+@media(max-width: 800px){ .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>ROBOT <span>DASHBOARD</span></h1>
+  <div class="conn"><div class="dot off" id="dot"></div><span id="ct">Connexion...</span></div>
+</div>
+<div class="grid">
+  <div style="display:flex;flex-direction:column;gap:16px;">
+    <div class="card">
+      <div class="card-head">Etat</div>
+      <div class="state-box">
+        <div class="state-name" id="sn">—</div>
+        <div class="chips">
+          <div class="chip"><div class="cdot" id="td" style="background:#ccc"></div><span id="tt">—</span></div>
+          <div class="chip"><span id="at">area: —</span></div>
+        </div>
+      </div>
+      <div class="flow" id="fl"></div>
+    </div>
+    <div class="card">
+      <div class="card-head">IMU (odom)</div>
+      <div class="compass-wrap"><div><div class="compass"><div class="needle" id="ndl"></div></div><div class="hdg"><span id="hv">0.0</span>°</div></div></div>
+    </div>
+    <div class="card">
+      <div class="card-head">Cubes</div>
+      <div class="cubes">
+        <div class="cc"><div class="cb" style="background:#22c55e"></div><div><div class="cv" id="cg">0</div><div class="cl">Vert</div></div></div>
+        <div class="cc"><div class="cb" style="background:#3b82f6"></div><div><div class="cv" id="cb">0</div><div class="cl">Bleu</div></div></div>
+        <div class="cc"><div class="cb" style="background:#facc15"></div><div><div class="cv" id="cy">0</div><div class="cl">Jaune</div></div></div>
+        <div class="cc"><div class="cb" style="background:#ef4444"></div><div><div class="cv" id="cr">0</div><div class="cl">Rouge</div></div></div>
+      </div>
+      <div class="total"><div>TOTAL</div><div class="tv" id="tot">0</div></div>
+    </div>
+    <div class="card">
+      <div class="card-head">Commandes</div>
+      <div class="controls">
+        <button id="btn_forward">Avancer 0.5m</button>
+        <button id="btn_backward">Reculer 0.5m</button>
+        <button id="btn_left">Tourner +90°</button>
+        <button id="btn_right">Tourner -90°</button>
+        <button id="btn_stop" class="stop">STOP</button>
+        <div style="width:100%; margin-top:8px;">
+          <label>Avancer (m): <input type="number" id="dist" value="0.5" step="0.1"></label>
+          <button id="btn_custom_forward">Go</button>
+          <label style="margin-left:10px;">Reculer (m): <input type="number" id="dist_b" value="0.5" step="0.1"></label>
+          <button id="btn_custom_backward">Reculer</button>
+          <label style="margin-left:10px;">Angle (°): <input type="number" id="ang" value="90" step="15"></label>
+          <button id="btn_custom_rotate">Tourner</button>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head">🤖 Mode Autonome</div>
+      <div class="controls">
+        <button id="btn_auto_red" class="autonomous" style="background:#ef4444;">🔴 Chercher Rouge</button>
+        <button id="btn_auto_green" class="autonomous" style="background:#22c55e;">🟢 Chercher Vert</button>
+        <button id="btn_auto_blue" class="autonomous" style="background:#3b82f6;">🔵 Chercher Bleu</button>
+        <button id="btn_auto_yellow" class="autonomous" style="background:#facc15; color:#000;">🟡 Chercher Jaune</button>
+        <button id="btn_stop_auto" class="stop" style="background:#6b7280;">⏹️ Stop autonome</button>
+      </div>
+    </div>
+  </div>
+  <div class="card cam-card">
+    <div class="card-head">Camera + Détections</div>
+    <div class="cam-box"><img id="cam" style="display:none"><div class="wait" id="nf">En attente...</div></div>
+  </div>
+</div>
+<script>
+const ST = ['IDLE','CHERCHER','ALIGNER','APPROCHER','POUSSER','RETOUR'];
+const CM = {red:'#ef4444', green:'#22c55e', blue:'#3b82f6', yellow:'#facc15'};
+const fl = document.getElementById('fl');
+ST.forEach(s => { let e = document.createElement('div'); e.className = 'fs'; e.textContent = s; e.dataset.s = s; fl.appendChild(e); });
+const host = window.location.hostname;
+let ok = false;
+async function poll() {
+  try {
+    const r = await fetch(`http://${host}:5000/api/state`);
+    const d = await r.json();
+    if (!ok) { ok=true; document.getElementById('dot').className='dot on'; document.getElementById('ct').textContent='Connecté'; }
+    const s = d.state || {};
+    document.getElementById('sn').textContent = s.state || '—';
+    document.querySelectorAll('.fs').forEach(e => e.classList.toggle('on', e.dataset.s === s.state));
+    const tg = s.target || null;
+    document.getElementById('td').style.background = tg ? CM[tg] || '#ccc' : '#ccc';
+    document.getElementById('tt').textContent = tg || '—';
+    document.getElementById('at').textContent = 'area: '+(s.last_area||0);
+    document.getElementById('hv').textContent = (d.imu||0).toFixed(1);
+    document.getElementById('ndl').style.transform = `rotate(${d.imu||0}deg)`;
+    const so = d.sorted || {};
+    document.getElementById('cg').textContent = so.green||0;
+    document.getElementById('cb').textContent = so.blue||0;
+    document.getElementById('cy').textContent = so.yellow||0;
+    document.getElementById('cr').textContent = so.red||0;
+    document.getElementById('tot').textContent = s.total||0;
+  } catch(e) { if(ok){ ok=false; document.getElementById('dot').className='dot off'; document.getElementById('ct').textContent='Déconnecté'; } }
+}
+async function frame() {
+  try {
+    const r = await fetch(`http://${host}:5000/api/frame`);
+    if(r.status===200){ const blob=await r.blob(); const url=URL.createObjectURL(blob); document.getElementById('cam').src=url; document.getElementById('cam').style.display='block'; document.getElementById('nf').style.display='none'; }
+    else { document.getElementById('nf').style.display='block'; document.getElementById('cam').style.display='none'; }
+  } catch(e){}
+}
+async function sendCommand(cmd) {
+  try {
+    await fetch(`http://${host}:5000/api/command`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(cmd) });
+  } catch(e){ console.error(e); }
+}
+document.getElementById('btn_forward').onclick = () => sendCommand({type:'forward', distance:0.5});
+document.getElementById('btn_backward').onclick = () => sendCommand({type:'backward', distance:0.5});
+document.getElementById('btn_left').onclick = () => sendCommand({type:'rotate', angle:90});
+document.getElementById('btn_right').onclick = () => sendCommand({type:'rotate', angle:-90});
+document.getElementById('btn_stop').onclick = () => sendCommand({type:'stop'});
+document.getElementById('btn_custom_forward').onclick = () => { let d=parseFloat(document.getElementById('dist').value); if(isNaN(d)) d=0.5; sendCommand({type:'forward', distance:d}); };
+document.getElementById('btn_custom_backward').onclick = () => { let d=parseFloat(document.getElementById('dist_b').value); if(isNaN(d)) d=0.5; sendCommand({type:'backward', distance:d}); };
+document.getElementById('btn_custom_rotate').onclick = () => { let a=parseFloat(document.getElementById('ang').value); if(isNaN(a)) a=90; sendCommand({type:'rotate', angle:a}); };
+document.getElementById('btn_auto_red').onclick = () => sendCommand({type:'set_state', state:'CHERCHER', target:'red'});
+document.getElementById('btn_auto_green').onclick = () => sendCommand({type:'set_state', state:'CHERCHER', target:'green'});
+document.getElementById('btn_auto_blue').onclick = () => sendCommand({type:'set_state', state:'CHERCHER', target:'blue'});
+document.getElementById('btn_auto_yellow').onclick = () => sendCommand({type:'set_state', state:'CHERCHER', target:'yellow'});
+document.getElementById('btn_stop_auto').onclick = () => sendCommand({type:'set_state', state:'IDLE', target:null});
+setInterval(poll, 250);
+setInterval(frame, 200);
+</script>
+</body>
+</html>
